@@ -1,0 +1,230 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "Hackathon Management API",
+    "description": "API REST pour la gestion d'un hackathon : authentification, équipes, projets, évaluation, classement.",
+    "version": "1.0.0"
+  },
+  "servers": [{ "url": "/Guide_Hackathon/api" }],
+  "components": {
+    "securitySchemes": {
+      "bearerAuth": { "type": "http", "scheme": "bearer", "bearerFormat": "JWT" }
+    },
+    "schemas": {
+      "RegisterRequest": {
+        "type": "object",
+        "required": ["username", "password", "role"],
+        "properties": {
+          "username": { "type": "string" },
+          "password": { "type": "string", "minLength": 6 },
+          "role": { "type": "string", "enum": ["ADMIN", "PARTICIPANT", "JURY"] }
+        }
+      },
+      "LoginRequest": {
+        "type": "object",
+        "required": ["username", "password"],
+        "properties": {
+          "username": { "type": "string" },
+          "password": { "type": "string" }
+        }
+      },
+      "AuthResponse": {
+        "type": "object",
+        "properties": {
+          "token": { "type": "string" },
+          "username": { "type": "string" },
+          "role": { "type": "string" }
+        }
+      },
+      "TeamDto": {
+        "type": "object",
+        "required": ["name"],
+        "properties": { "name": { "type": "string" } }
+      },
+      "TeamMemberDto": {
+        "type": "object",
+        "properties": {
+          "userId": { "type": "integer" },
+          "username": { "type": "string" },
+          "role": { "type": "string" }
+        }
+      },
+      "ProjectDto": {
+        "type": "object",
+        "required": ["title", "description"],
+        "properties": {
+          "title": { "type": "string" },
+          "description": { "type": "string" },
+          "githubLink": { "type": "string" }
+        }
+      },
+      "EvaluationDto": {
+        "type": "object",
+        "required": ["projectId", "score"],
+        "properties": {
+          "projectId": { "type": "integer" },
+          "score": { "type": "number" },
+          "comment": { "type": "string" }
+        }
+      },
+      "LeaderboardEntry": {
+        "type": "object",
+        "properties": {
+          "teamId": { "type": "integer" },
+          "teamName": { "type": "string" },
+          "projectTitle": { "type": "string" },
+          "averageScore": { "type": "number" },
+          "rank": { "type": "integer" }
+        }
+      },
+      "ErrorResponse": {
+        "type": "object",
+        "properties": { "error": { "type": "string" } }
+      }
+    }
+  },
+  "paths": {
+    "/auth/register": {
+      "post": {
+        "tags": ["Auth"],
+        "summary": "Inscription d'un nouvel utilisateur",
+        "requestBody": {
+          "required": true,
+          "content": { "application/json": { "schema": { "$ref": "#/components/schemas/RegisterRequest" } } }
+        },
+        "responses": {
+          "200": { "description": "Compte créé, token retourné", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/AuthResponse" } } } },
+          "400": { "description": "Nom d'utilisateur déjà pris", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ErrorResponse" } } } }
+        }
+      }
+    },
+    "/auth/login": {
+      "post": {
+        "tags": ["Auth"],
+        "summary": "Connexion",
+        "requestBody": {
+          "required": true,
+          "content": { "application/json": { "schema": { "$ref": "#/components/schemas/LoginRequest" } } }
+        },
+        "responses": {
+          "200": { "description": "Connexion réussie, token retourné", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/AuthResponse" } } } },
+          "404": { "description": "Utilisateur introuvable" }
+        }
+      }
+    },
+    "/teams": {
+      "get": {
+        "tags": ["Équipes"],
+        "summary": "Lister toutes les équipes",
+        "security": [{ "bearerAuth": [] }],
+        "responses": { "200": { "description": "Liste des équipes" } }
+      },
+      "post": {
+        "tags": ["Équipes"],
+        "summary": "Créer une équipe (rôle PARTICIPANT requis)",
+        "security": [{ "bearerAuth": [] }],
+        "requestBody": {
+          "required": true,
+          "content": { "application/json": { "schema": { "$ref": "#/components/schemas/TeamDto" } } }
+        },
+        "responses": {
+          "200": { "description": "Équipe créée" },
+          "409": { "description": "Déjà membre d'une équipe", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ErrorResponse" } } } }
+        }
+      }
+    },
+    "/teams/{id}/join": {
+      "post": {
+        "tags": ["Équipes"],
+        "summary": "Rejoindre une équipe (rôle PARTICIPANT requis)",
+        "security": [{ "bearerAuth": [] }],
+        "parameters": [{ "name": "id", "in": "path", "required": true, "schema": { "type": "integer" } }],
+        "responses": {
+          "200": { "description": "Adhésion réussie" },
+          "409": { "description": "Déjà membre d'une équipe" }
+        }
+      }
+    },
+    "/teams/{id}/members": {
+      "get": {
+        "tags": ["Équipes"],
+        "summary": "Lister les membres d'une équipe",
+        "security": [{ "bearerAuth": [] }],
+        "parameters": [{ "name": "id", "in": "path", "required": true, "schema": { "type": "integer" } }],
+        "responses": {
+          "200": {
+            "description": "Liste des membres",
+            "content": { "application/json": { "schema": { "type": "array", "items": { "$ref": "#/components/schemas/TeamMemberDto" } } } }
+          }
+        }
+      }
+    },
+    "/projects": {
+      "get": {
+        "tags": ["Projets"],
+        "summary": "Lister tous les projets",
+        "security": [{ "bearerAuth": [] }],
+        "responses": { "200": { "description": "Liste des projets" } }
+      },
+      "post": {
+        "tags": ["Projets"],
+        "summary": "Soumettre le projet de son équipe (rôle PARTICIPANT requis)",
+        "security": [{ "bearerAuth": [] }],
+        "requestBody": {
+          "required": true,
+          "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ProjectDto" } } }
+        },
+        "responses": {
+          "200": { "description": "Projet soumis" },
+          "409": { "description": "L'équipe a déjà soumis un projet" }
+        }
+      }
+    },
+    "/projects/{id}": {
+      "put": {
+        "tags": ["Projets"],
+        "summary": "Modifier le projet de son équipe (rôle PARTICIPANT requis)",
+        "security": [{ "bearerAuth": [] }],
+        "parameters": [{ "name": "id", "in": "path", "required": true, "schema": { "type": "integer" } }],
+        "requestBody": {
+          "required": true,
+          "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ProjectDto" } } }
+        },
+        "responses": { "200": { "description": "Projet modifié" } }
+      }
+    },
+    "/jury/evaluations": {
+      "post": {
+        "tags": ["Jury"],
+        "summary": "Noter un projet (rôle JURY requis)",
+        "security": [{ "bearerAuth": [] }],
+        "requestBody": {
+          "required": true,
+          "content": { "application/json": { "schema": { "$ref": "#/components/schemas/EvaluationDto" } } }
+        },
+        "responses": { "200": { "description": "Évaluation enregistrée" } }
+      }
+    },
+    "/jury/projects": {
+      "get": {
+        "tags": ["Jury"],
+        "summary": "Lister les projets à évaluer (rôle JURY requis)",
+        "security": [{ "bearerAuth": [] }],
+        "responses": { "200": { "description": "Liste des projets" } }
+      }
+    },
+    "/leaderboard": {
+      "get": {
+        "tags": ["Classement"],
+        "summary": "Consulter le classement des équipes",
+        "security": [{ "bearerAuth": [] }],
+        "responses": {
+          "200": {
+            "description": "Classement trié par score décroissant",
+            "content": { "application/json": { "schema": { "type": "array", "items": { "$ref": "#/components/schemas/LeaderboardEntry" } } } }
+          }
+        }
+      }
+    }
+  }
+}
